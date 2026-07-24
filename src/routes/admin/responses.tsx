@@ -1,6 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { getAllResponses, getQuestions, type Question, type Response } from "@/lib/store";
+import {
+  getAllResponses,
+  getOptionsForQuestion,
+  getQuestions,
+  type LevelOption,
+  type Question,
+  type Response,
+} from "@/lib/store";
 import { zipChoices } from "@/lib/i18n";
 
 export const Route = createFileRoute("/admin/responses")({
@@ -47,6 +54,7 @@ function ResponsesPage() {
   const [error, setError] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [responses, setResponses] = useState<Response[]>([]);
+  const [levelOptions, setLevelOptions] = useState<Record<string, LevelOption[]>>({});
   const [view, setView] = useState<"summary" | "users">("summary");
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
 
@@ -57,6 +65,16 @@ function ResponsesPage() {
         const [qs, rs] = await Promise.all([getQuestions(), getAllResponses()]);
         setQuestions(qs);
         setResponses(rs);
+
+        const galleryQuestions = qs.filter((q) => q.type === "level_gallery");
+        if (galleryQuestions.length > 0) {
+          const entries = await Promise.all(
+            galleryQuestions.map(
+              async (q) => [q.id, await getOptionsForQuestion(q.id)] as const,
+            ),
+          );
+          setLevelOptions(Object.fromEntries(entries));
+        }
       } catch (e: unknown) {
         setError(e instanceof Error ? e.message : String(e));
       } finally {
@@ -107,7 +125,12 @@ function ResponsesPage() {
       </div>
 
       {view === "summary" && (
-        <AnalyticsSummary questions={questions} byQuestion={byQuestion} totalUsers={users.length} />
+        <AnalyticsSummary
+          questions={questions}
+          byQuestion={byQuestion}
+          totalUsers={users.length}
+          levelOptions={levelOptions}
+        />
       )}
 
       {view === "users" && (
@@ -146,10 +169,12 @@ function AnalyticsSummary({
   questions,
   byQuestion,
   totalUsers,
+  levelOptions,
 }: {
   questions: Question[];
   byQuestion: ResponsesByQuestion;
   totalUsers: number;
+  levelOptions: Record<string, LevelOption[]>;
 }) {
   return (
     <div className="space-y-8">
@@ -172,14 +197,26 @@ function AnalyticsSummary({
           <p className="text-xs text-muted-foreground mb-4">
             #{q.order} · {q.type.replace("_", " ")} · {byQuestion[q.id]?.length ?? 0} respuestas
           </p>
-          <QuestionAnalytics question={q} responses={byQuestion[q.id] ?? []} />
+          <QuestionAnalytics
+            question={q}
+            responses={byQuestion[q.id] ?? []}
+            levelOptions={levelOptions[q.id] ?? []}
+          />
         </div>
       ))}
     </div>
   );
 }
 
-function QuestionAnalytics({ question, responses }: { question: Question; responses: Response[] }) {
+function QuestionAnalytics({
+  question,
+  responses,
+  levelOptions,
+}: {
+  question: Question;
+  responses: Response[];
+  levelOptions: LevelOption[];
+}) {
   const answers = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const r of responses) {
@@ -222,6 +259,30 @@ function QuestionAnalytics({ question, responses }: { question: Question; respon
     );
   }
 
+  if (question.type === "level_gallery") {
+    const answerMap = new Map(answers);
+
+    return (
+      <div className="space-y-2">
+        {levelOptions.map((opt) => {
+          const count = answerMap.get(opt.id) || 0;
+          const pct = total > 0 ? (count / total) * 100 : 0;
+          return (
+            <div key={opt.id}>
+              <div className="flex justify-between text-sm mb-1">
+                <span className="truncate">{opt.title}</span>
+                <span className="text-muted-foreground">{count} votos</span>
+              </div>
+              <div className="h-4 bg-primary/10 w-full">
+                <div className="h-full bg-purple-500" style={{ width: `${pct}%` }}></div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
   if (question.type === "slider") {
     const min = question.slider_min ?? 0;
     const max = question.slider_max ?? 10;
@@ -241,17 +302,15 @@ function QuestionAnalytics({ question, responses }: { question: Question; respon
     const maxCount = Math.max(...bucketCounts);
 
     return (
-      <div className="flex items-end gap-1 h-24">
+      <div className="flex items-stretch gap-1 h-24">
         {bucketCounts.map((count, i) => {
           const height = maxCount > 0 ? (count / maxCount) * 100 : 0;
           const label = min + i * bucketSize;
           return (
-            <div key={i} className="flex-1 flex flex-col items-center justify-end group">
-              <div className="text-xs text-muted-foreground opacity-0 group-hover:opacity-100">
-                {count}
-              </div>
+            <div key={i} className="flex-1 h-full flex flex-col items-center justify-end">
+              <div className="text-xs text-muted-foreground">{count}</div>
               <div
-                className="w-full bg-purple-500/50 hover:bg-purple-400"
+                className="w-full bg-purple-500 hover:bg-purple-400 min-h-px"
                 style={{ height: `${height}%` }}
               ></div>
               <div className="text-[10px] text-muted-foreground mt-1">{Math.round(label)}</div>
