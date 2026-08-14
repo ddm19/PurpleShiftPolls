@@ -3,7 +3,7 @@ export type Locale = "es" | "en";
 type Dict = Record<string, string>;
 
 const es: Dict = {
-  header_subtitle: "Encuesta de Playtest de la versión v26.07.14",
+  header_subtitle: "Encuesta de Playtest de la versión v26.08.14",
   admin_link: "[ ADMIN ]",
   loading_survey: "// cargando red de encuestas...",
   error_title: "✕ ERROR DE CONEXIÓN",

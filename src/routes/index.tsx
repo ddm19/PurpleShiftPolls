@@ -33,7 +33,6 @@ export const Route = createFileRoute("/")({
 function SurveyPage() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [idx, setIdx] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,26 +66,18 @@ function SurveyPage() {
 
   const next = async (value: string) => {
     if (!current) return;
-    const updated = { ...answers, [current.id]: value };
-    setAnswers(updated);
-    if (idx + 1 >= questions.length) {
-      try {
-        setSubmitting(true);
-        await addResponses(
-          userId,
-          Object.entries(updated).map(([question_id, answer]) => ({
-            question_id,
-            answer,
-          })),
-        );
+    try {
+      setSubmitting(true);
+      await addResponses(userId, [{ question_id: current.id, answer: value }]);
+      if (idx + 1 >= questions.length) {
         setDone(true);
-      } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        setSubmitting(false);
+      } else {
+        setIdx(idx + 1);
       }
-    } else {
-      setIdx(idx + 1);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -144,7 +135,6 @@ function SurveyPage() {
       <MailingListSignup
         locale={locale}
         onReset={() => {
-          setAnswers({});
           setIdx(0);
           setDone(false);
           setMailingListSubmitted(false);
