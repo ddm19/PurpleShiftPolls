@@ -23,7 +23,7 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "Purple Shift — Encuesta de Playtest" },
       {
         property: "og:description",
-        content: "v26.07.14",
+        content: "v26.10.12",
       },
     ],
   }),
