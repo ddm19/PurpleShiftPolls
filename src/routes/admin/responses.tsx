@@ -69,9 +69,7 @@ function ResponsesPage() {
         const galleryQuestions = qs.filter((q) => q.type === "level_gallery");
         if (galleryQuestions.length > 0) {
           const entries = await Promise.all(
-            galleryQuestions.map(
-              async (q) => [q.id, await getOptionsForQuestion(q.id)] as const,
-            ),
+            galleryQuestions.map(async (q) => [q.id, await getOptionsForQuestion(q.id)] as const),
           );
           setLevelOptions(Object.fromEntries(entries));
         }
@@ -236,7 +234,8 @@ function QuestionAnalytics({
       <div className="space-y-2">
         {rows.map((row, i) => {
           const label = row.es || row.en;
-          const count = (answerMap.get(row.es) || 0) + (row.en !== row.es ? answerMap.get(row.en) || 0 : 0);
+          const count =
+            (answerMap.get(row.es) || 0) + (row.en !== row.es ? answerMap.get(row.en) || 0 : 0);
           const pct = total > 0 ? (count / total) * 100 : 0;
           return (
             <div key={i}>
@@ -257,6 +256,10 @@ function QuestionAnalytics({
         })}
       </div>
     );
+  }
+
+  if (question.type === "ranking") {
+    return <RankingAnalytics question={question} responses={responses} />;
   }
 
   if (question.type === "level_gallery") {
@@ -342,6 +345,130 @@ function QuestionAnalytics({
   );
 }
 
+function parseRanking(answer: string | null): string[] | null {
+  if (!answer || !answer.startsWith("[")) return null;
+  try {
+    const parsed: unknown = JSON.parse(answer);
+    return Array.isArray(parsed) ? parsed.map(String) : null;
+  } catch {
+    return null;
+  }
+}
+
+function RankingAnalytics({ question, responses }: { question: Question; responses: Response[] }) {
+  const rows = zipChoices(question);
+
+  const stats = useMemo(() => {
+    const indexOf = (label: string) => rows.findIndex((r) => r.es === label || r.en === label);
+    const positionSums = rows.map(() => 0);
+    const positionCounts = rows.map(() => 0);
+    const firsts = rows.map(() => 0);
+    const legacy = rows.map(() => 0);
+    let rankings = 0;
+    let legacyOther = 0;
+
+    for (const r of responses) {
+      if (!r.answer) continue;
+      const ranking = parseRanking(r.answer);
+      if (ranking) {
+        rankings++;
+        ranking.forEach((label, pos) => {
+          const i = indexOf(label);
+          if (i < 0) return;
+          positionSums[i] += pos + 1;
+          positionCounts[i]++;
+          if (pos === 0) firsts[i]++;
+        });
+      } else {
+        const i = indexOf(r.answer);
+        if (i < 0) legacyOther++;
+        else legacy[i]++;
+      }
+    }
+
+    const items = rows
+      .map((row, i) => ({
+        label: row.es || row.en,
+        en: row.en,
+        es: row.es,
+        average: positionCounts[i] > 0 ? positionSums[i] / positionCounts[i] : null,
+        firsts: firsts[i],
+        legacy: legacy[i],
+      }))
+      .sort((a, b) => (a.average ?? Infinity) - (b.average ?? Infinity));
+
+    return {
+      items,
+      rankings,
+      legacyOther,
+      legacyTotal: legacy.reduce((s, n) => s + n, 0) + legacyOther,
+    };
+  }, [rows, responses]);
+
+  const n = rows.length;
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <p className="text-xs text-muted-foreground">
+          {stats.rankings} ordenaciones · posición media (1 = favorita)
+        </p>
+        {stats.items.map((item) => {
+          const pct =
+            item.average === null ? 0 : n > 1 ? ((n - item.average) / (n - 1)) * 100 : 100;
+          return (
+            <div key={item.label}>
+              <div className="flex justify-between text-sm mb-1">
+                <span className="truncate">
+                  {item.label}
+                  {item.es && item.en && item.es !== item.en && (
+                    <span className="text-muted-foreground"> / {item.en}</span>
+                  )}
+                </span>
+                <span className="text-muted-foreground">
+                  {item.average === null ? "—" : `media ${item.average.toFixed(2)}`} · {item.firsts}
+                  × 1º
+                </span>
+              </div>
+              <div className="h-4 bg-primary/10 w-full">
+                <div className="h-full bg-purple-500" style={{ width: `${pct}%` }}></div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {stats.legacyTotal > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground">
+            {stats.legacyTotal} respuestas anteriores de elección única (favorita)
+          </p>
+          {stats.items
+            .filter((item) => item.legacy > 0)
+            .sort((a, b) => b.legacy - a.legacy)
+            .map((item) => (
+              <div key={item.label} className="flex justify-between text-sm">
+                <span className="truncate">{item.label}</span>
+                <span className="text-muted-foreground">{item.legacy} votos</span>
+              </div>
+            ))}
+          {stats.legacyOther > 0 && (
+            <div className="flex justify-between text-sm">
+              <span className="truncate text-muted-foreground">Opciones ya eliminadas</span>
+              <span className="text-muted-foreground">{stats.legacyOther} votos</span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatAnswer(answer: string) {
+  const ranking = parseRanking(answer);
+  return ranking ? ranking.map((label, i) => `${i + 1}. ${label}`).join("  ·  ") : answer;
+}
+
 function UserDetailView({
   user,
   questions,
@@ -364,7 +491,7 @@ function UserDetailView({
             <div key={q.id}>
               <p className="text-sm font-bold">{q.text_prompt_es || q.text_prompt_en}</p>
               {hasAnswer ? (
-                <p className="text-purple-400 pl-4">{answer}</p>
+                <p className="text-purple-400 pl-4">{formatAnswer(answer)}</p>
               ) : (
                 <p className="text-muted-foreground/50 pl-4 italic">// Omitida</p>
               )}

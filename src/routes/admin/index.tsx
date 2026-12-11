@@ -15,6 +15,7 @@ import {
   type QuestionType,
   upsertQuestion,
   deleteOption,
+  hasChoices,
 } from "@/lib/store";
 
 export const Route = createFileRoute("/admin/")({
@@ -326,7 +327,9 @@ function QuestionRow({
         <div className="text-[10px] tracking-widest neon-text-blue mb-1 select-none">
           {q.type.toUpperCase().replace("_", " ")}
         </div>
-        <div className="font-bold truncate">{q.text_prompt_es || q.text_prompt_en || "(sin título)"}</div>
+        <div className="font-bold truncate">
+          {q.text_prompt_es || q.text_prompt_en || "(sin título)"}
+        </div>
         {q.text_prompt_en && (
           <div className="text-xs text-muted-foreground truncate">EN: {q.text_prompt_en}</div>
         )}
@@ -373,8 +376,8 @@ function QuestionEditor({
         .filter(Boolean);
     const cleaned: Question = {
       ...q,
-      choices_es: q.type === "multiple_choice" ? splitLines(choicesTextEs) : [],
-      choices_en: q.type === "multiple_choice" ? splitLines(choicesTextEn) : [],
+      choices_es: hasChoices(q.type) ? splitLines(choicesTextEs) : [],
+      choices_en: hasChoices(q.type) ? splitLines(choicesTextEn) : [],
     };
     onSave(cleaned);
   };
@@ -422,12 +425,13 @@ function QuestionEditor({
             <option value="numeric">Entrada Numérica</option>
             <option value="slider">Slider</option>
             <option value="multiple_choice">Opción Múltiple</option>
+            <option value="ranking">Ordenar Opciones</option>
             <option value="level_gallery">Galería de Niveles</option>
           </select>
         </div>
       </div>
 
-      {q.type === "multiple_choice" && (
+      {hasChoices(q.type) && (
         <div className="mb-4 grid md:grid-cols-2 gap-4">
           <div>
             <Label>Opciones en Español (una por línea)</Label>

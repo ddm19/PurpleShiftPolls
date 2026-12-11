@@ -9,7 +9,7 @@ import {
   type Question,
   type LevelOption,
 } from "@/lib/store";
-import { type Locale, translate, getPrompt, getChoices } from "@/lib/i18n";
+import { type Locale, translate, getPrompt, getChoices, zipChoices } from "@/lib/i18n";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -264,7 +264,14 @@ function InstagramLink({ label }: { label: string }) {
         rel="noopener noreferrer"
         className="btn-neon-blue px-6 py-3 inline-flex items-center gap-3"
       >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          className="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
           <rect x="3" y="3" width="18" height="18" rx="5" />
           <circle cx="12" cy="12" r="4" />
           <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
@@ -355,6 +362,8 @@ function QuestionView({
     return <NumericQuestion q={question} onAnswer={onAnswer} disabled={disabled} locale={locale} />;
   if (question.type === "multiple_choice")
     return <ChoiceQuestion q={question} onAnswer={onAnswer} disabled={disabled} locale={locale} />;
+  if (question.type === "ranking")
+    return <RankingQuestion q={question} onAnswer={onAnswer} disabled={disabled} locale={locale} />;
   if (question.type === "slider")
     return <SliderQuestion q={question} onAnswer={onAnswer} disabled={disabled} locale={locale} />;
   return <GalleryQuestion q={question} onAnswer={onAnswer} disabled={disabled} locale={locale} />;
@@ -567,6 +576,119 @@ function ChoiceQuestion({
           className="btn-neon-purple px-8 py-3"
           disabled={!selected || disabled}
           onClick={() => selected && onAnswer(selected)}
+        >
+          {t("confirm")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RankingQuestion({
+  q,
+  onAnswer,
+  disabled,
+  locale,
+}: {
+  q: Question;
+  onAnswer: (v: string) => void;
+  disabled?: boolean;
+  locale: Locale;
+}) {
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+  const labels = getChoices(q, locale);
+  const keys = zipChoices(q).map((row) => row.es || row.en);
+  const [order, setOrder] = useState<number[]>(() => labels.map((_, i) => i));
+  const [dragging, setDragging] = useState<number | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+
+  const positionAt = (clientY: number) => {
+    const items = Array.from(listRef.current?.children ?? []);
+    return items.findIndex((el) => {
+      const rect = el.getBoundingClientRect();
+      return clientY >= rect.top && clientY <= rect.bottom;
+    });
+  };
+
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= order.length || from === to) return;
+    setOrder((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
+  };
+
+  return (
+    <div className="panel-cyber p-6 sm:p-8">
+      <Prompt>{getPrompt(q, locale)}</Prompt>
+      <QuestionImages urls={q.image_urls} locale={locale} />
+      <p className="text-xs tracking-widest text-muted-foreground mb-4">{t("ranking_hint")}</p>
+      <ol ref={listRef} className="space-y-3">
+        {order.map((choiceIdx, pos) => (
+          <li
+            key={choiceIdx}
+            onPointerDown={(e) => {
+              if (disabled || (e.target as HTMLElement).closest("button")) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setDragging(pos);
+            }}
+            onPointerMove={(e) => {
+              if (dragging === null) return;
+              const target = positionAt(e.clientY);
+              if (target < 0 || target === dragging) return;
+              move(dragging, target);
+              setDragging(target);
+            }}
+            onPointerUp={() => setDragging(null)}
+            onPointerCancel={() => setDragging(null)}
+            className={`flex items-center gap-3 px-4 py-3 sm:px-5 sm:py-4 border transition-all tracking-wide cursor-grab active:cursor-grabbing select-none touch-none ${
+              dragging === pos
+                ? "neon-border-purple neon-text-purple"
+                : "border-border hover:border-primary/60"
+            }`}
+          >
+            <span className="neon-text-purple font-bold w-6 text-right">{pos + 1}</span>
+            <span className="text-muted-foreground" aria-hidden="true">
+              ⋮⋮
+            </span>
+            <span className="flex-1">{labels[choiceIdx]}</span>
+            <span className="flex gap-1">
+              <button
+                className="btn-neon-blue px-2 py-1 text-xs"
+                disabled={disabled || pos === 0}
+                aria-label={t("move_up")}
+                onClick={() => move(pos, pos - 1)}
+              >
+                ↑
+              </button>
+              <button
+                className="btn-neon-blue px-2 py-1 text-xs"
+                disabled={disabled || pos === order.length - 1}
+                aria-label={t("move_down")}
+                onClick={() => move(pos, pos + 1)}
+              >
+                ↓
+              </button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-6 flex justify-end gap-4">
+        {q.is_optional && (
+          <button
+            className="btn-neon-blue px-6 py-3"
+            disabled={disabled}
+            onClick={() => onAnswer("")}
+          >
+            {t("skip")}
+          </button>
+        )}
+        <button
+          className="btn-neon-purple px-8 py-3"
+          disabled={disabled || order.length === 0}
+          onClick={() => onAnswer(JSON.stringify(order.map((i) => keys[i])))}
         >
           {t("confirm")}
         </button>
@@ -843,15 +965,7 @@ function GalleryQuestion({
   );
 }
 
-function LevelCard({
-  opt,
-  active,
-  locale,
-}: {
-  opt: LevelOption;
-  active: boolean;
-  locale: Locale;
-}) {
+function LevelCard({ opt, active, locale }: { opt: LevelOption; active: boolean; locale: Locale }) {
   return (
     <div
       data-card

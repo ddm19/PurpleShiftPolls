@@ -1,6 +1,9 @@
 import { supabase, LEVELS_BUCKET } from "./supabase";
 
-export type QuestionType = "text" | "numeric" | "multiple_choice" | "level_gallery" | "slider";
+export type QuestionType =
+  "text" | "numeric" | "multiple_choice" | "ranking" | "level_gallery" | "slider";
+
+export const hasChoices = (type: QuestionType) => type === "multiple_choice" || type === "ranking";
 
 export interface LevelOption {
   id: string;
@@ -62,8 +65,8 @@ export async function upsertQuestion(q: Question): Promise<void> {
     text_prompt_es: q.text_prompt_es,
     text_prompt_en: q.text_prompt_en,
     order: q.order,
-    choices_es: q.type === "multiple_choice" ? (q.choices_es ?? []) : null,
-    choices_en: q.type === "multiple_choice" ? (q.choices_en ?? []) : null,
+    choices_es: hasChoices(q.type) ? (q.choices_es ?? []) : null,
+    choices_en: hasChoices(q.type) ? (q.choices_en ?? []) : null,
     is_optional: q.is_optional,
     image_urls: q.image_urls,
     image_paths: q.image_paths,

@@ -36,6 +36,9 @@ const es: Dict = {
   invalid_email: "Por favor, introduce un correo electrónico válido.",
   thanks_final: "Gracias por completar la encuesta.",
   instagram_cta: "Síguenos en Instagram",
+  ranking_hint: "Ordena de favorita (arriba) a menos favorita (abajo). Arrastra o usa las flechas.",
+  move_up: "Subir",
+  move_down: "Bajar",
 };
 
 const en: Dict = {
@@ -72,6 +75,9 @@ const en: Dict = {
   invalid_email: "Please enter a valid email address.",
   thanks_final: "Thanks for completing the survey.",
   instagram_cta: "Follow us on Instagram",
+  ranking_hint: "Order from favorite (top) to least favorite (bottom). Drag or use the arrows.",
+  move_up: "Move up",
+  move_down: "Move down",
 };
 
 const dictionaries: Record<Locale, Dict> = { es, en };
