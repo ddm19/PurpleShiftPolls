@@ -35,6 +35,7 @@ const es: Dict = {
   no_thanks: "No, gracias",
   invalid_email: "Por favor, introduce un correo electrónico válido.",
   thanks_final: "Gracias por completar la encuesta.",
+  instagram_cta: "Síguenos en Instagram",
 };
 
 const en: Dict = {
@@ -70,6 +71,7 @@ const en: Dict = {
   no_thanks: "No, thanks",
   invalid_email: "Please enter a valid email address.",
   thanks_final: "Thanks for completing the survey.",
+  instagram_cta: "Follow us on Instagram",
 };
 
 const dictionaries: Record<Locale, Dict> = { es, en };

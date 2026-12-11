@@ -215,6 +215,7 @@ function MailingListSignup({
       <Shell locale={locale}>
         <div className="slide-in text-center">
           <p className="text-muted-foreground">{t("thanks_final")}</p>
+          <InstagramLink label={t("instagram_cta")} />
         </div>
       </Shell>
     );
@@ -247,8 +248,30 @@ function MailingListSignup({
         >
           {t("no_thanks")}
         </button>
+        <InstagramLink label={t("instagram_cta")} />
       </div>
     </Shell>
+  );
+}
+
+function InstagramLink({ label }: { label: string }) {
+  return (
+    <div className="mt-10 flex flex-col items-center gap-3">
+      <div className="text-[10px] tracking-[0.4em] text-muted-foreground">{label}</div>
+      <a
+        href="https://www.instagram.com/purpleshiftgame/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="btn-neon-blue px-6 py-3 inline-flex items-center gap-3"
+      >
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+        </svg>
+        @purpleshiftgame
+      </a>
+    </div>
   );
 }
 
